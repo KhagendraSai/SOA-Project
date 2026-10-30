@@ -38,7 +38,7 @@ public class StudentController {
 
     // TEACHER: View a student by ID
     @GetMapping("/{id}")
-    @PreAuthorize("hasRole('TEACHER')")
+    @PreAuthorize("hasAnyRole('TEACHER','STUDENT')")
     public Student get(@PathVariable Long id) {
         return service.getStudent(id);
     }
