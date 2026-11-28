@@ -15,7 +15,7 @@ LoadBalancer, PostgreSQL, Docker Compose and a complete Postman suite.
 
 Contents: [Architecture](#1-architecture) · [Run locally](#2-run-locally-without-docker) ·
 [Run with Docker](#3-run-with-docker-compose) · [Postman](#4-testing-with-postman) ·
-[Automated tests](#5-automated-tests) · [Configuration](#6-configuration) · [AWS](#7-optional-aws-deployment-terraform) ·
+[Automated tests](#5-automated-tests) · [Configuration](#6-configuration) · [AWS](#7-aws-deployment-docker--terraform--ec2) ·
 [What changed](#8-what-was-changed-from-the-original-project) · [Verification status](#9-verification-status) ·
 [Troubleshooting](#10-troubleshooting)
 
@@ -246,18 +246,34 @@ restrict `CORS_ALLOWED_ORIGINS`.
 
 ---
 
-## 7. Optional AWS deployment (Terraform)
+## 7. AWS deployment (Docker + Terraform + EC2)
 
-`terraform/` provisions one EC2 host (Amazon Linux 2023, default `t3.large`) with a security group:
-8080 public, 22 and 8761 restricted to your IP. The host's user-data installs Docker, clones the
-repository and runs `docker compose up -d --build`.
-```bash
-cd terraform
-cp terraform.tfvars.example terraform.tfvars   # fill in key_name, admin_cidr, repo_url, jwt_secret
-terraform init && terraform apply
-terraform output api_gateway_url               # use as {{baseUrl}} in Postman
+Production runs on **one EC2 instance (Amazon Linux 2023) in a custom VPC**, provisioned by Terraform, with
+all seven containers started by Docker Compose. Only the API Gateway is public:
+**`http://<ELASTIC_IP>:8080`**.
+
+| File / folder | Purpose |
+|---|---|
+| [terraform/](terraform/) | VPC, public subnet, internet gateway, route table, security group, IAM role, key pair, EC2, Elastic IP |
+| [docker-compose.prod.yml](docker-compose.prod.yml) | Production override: required secrets, memory limits, Postgres/Eureka bound to 127.0.0.1 |
+| [.env.prod.example](.env.prod.example) | Production variables template (no real secrets) |
+| [deploy/](deploy/) | `generate-env.sh`, `deploy.sh`, `verify.sh` (run on EC2); `windows/check-tools.ps1` (run on your PC) |
+| [postman/EduPulse-AWS.postman_environment.json](postman/EduPulse-AWS.postman_environment.json) | Postman environment for the public URL |
+| [docs/AWS-ARCHITECTURE.md](docs/AWS-ARCHITECTURE.md) | Architecture diagram, request flow, design decisions |
+| [docs/DEPLOYMENT-GUIDE.md](docs/DEPLOYMENT-GUIDE.md) | Step-by-step deployment and troubleshooting |
+| [docs/REVIEW3-CHECKLIST.md](docs/REVIEW3-CHECKLIST.md) | Verification checklist and demo sequence |
+
+```powershell
+# your PC
+cd terraform; Copy-Item terraform.tfvars.example terraform.tfvars   # set admin_cidr, instance_type
+terraform init; terraform validate; terraform plan; terraform apply
+terraform output api_gateway_url
 ```
-**This configuration has not been applied. The application has not been deployed to AWS.**
+```bash
+# on EC2
+git clone https://github.com/KhagendraSai/SOA-Project.git /opt/edupulse/app && cd /opt/edupulse/app
+bash deploy/generate-env.sh && bash deploy/deploy.sh && bash deploy/verify.sh
+```
 
 ---
 

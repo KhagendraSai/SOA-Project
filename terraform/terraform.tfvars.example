@@ -1,7 +1,23 @@
-aws_region            = "ap-south-1"
-key_name              = "my-keypair"
-admin_cidr            = "203.0.113.10/32"
-repo_url              = "https://github.com/<your-account>/SOA-Project.git"
-repo_branch           = "main"
-jwt_secret            = "change-me-to-a-long-random-string-of-at-least-32-chars"
-db_password           = "root"
+# =============================================================================
+# Copy to terraform.tfvars and fill in YOUR values:
+#     Copy-Item terraform.tfvars.example terraform.tfvars
+# terraform.tfvars is git-ignored. Put NO passwords, JWT secrets or AWS keys here.
+# =============================================================================
+
+aws_region  = "ap-south-1"   # Mumbai
+aws_profile = "edupulse"     # profile created with: aws configure --profile edupulse
+
+# Your public IP + /32. Find it with:  (Invoke-RestMethod https://checkip.amazonaws.com).Trim()
+admin_cidr = "203.0.113.10/32"
+
+# Must be allowed by your account (free plan: check with the AWS CLI, see docs).
+# m7i-flex.large (8 GB) recommended; fallback t3.small (2 GB + swap).
+instance_type = "m7i-flex.large"
+
+public_key_path = "~/.ssh/edupulse-key.pub"
+repo_url        = "https://github.com/KhagendraSai/SOA-Project.git"
+
+# Optional overrides (defaults shown)
+# root_volume_gb        = 30
+# swap_size_gb          = 4
+# gateway_allowed_cidrs = ["0.0.0.0/0"]

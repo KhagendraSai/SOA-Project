@@ -1,95 +1,58 @@
 # =============================================================================
-# EduPulse Academy (PS031) - optional AWS deployment (single EC2 host + Docker Compose)
+# EduPulse Academy (PS031) - AWS infrastructure (Review 3)
 #
-# This configuration has NOT been applied by the project authors; run it with
-# your own AWS account:  terraform init && terraform apply
-# It creates: 1 security group, 1 EC2 instance (Amazon Linux 2023) that installs
-# Docker, clones this repository and runs `docker compose up -d --build`.
+#   Internet
+#      |
+#   Internet Gateway ---- VPC 10.20.0.0/16
+#                           |
+#                        Public subnet 10.20.1.0/24 (route 0.0.0.0/0 -> IGW)
+#                           |
+#                        Security group: 8080 from anywhere, 22 from admin_cidr only
+#                           |
+#                        EC2 (Amazon Linux 2023) + Elastic IP
+#                           Docker Compose: gateway, eureka, auth, student,
+#                           attendance, result, postgres (EBS-backed volume)
+#
+# Files:
+#   provider.tf         Terraform/AWS provider, default tags
+#   variables.tf        all inputs
+#   main.tf             shared data sources and locals (this file)
+#   network.tf          VPC, subnet, internet gateway, route table
+#   security_groups.tf  firewall rules
+#   iam.tf              EC2 role + instance profile (SSM Session Manager)
+#   ec2.tf              key pair, EC2 instance, Elastic IP
+#   outputs.tf          IP, IDs, URLs, SSH command
+#   user_data.sh.tftpl  first-boot script (Docker, Compose, Buildx, Git, swap)
 # =============================================================================
 
-terraform {
-  required_version = ">= 1.5.0"
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 5.0"
-    }
-  }
+# Latest Amazon Linux 2023 AMI for the CPU architecture of the chosen instance
+# type (x86_64 for t3/m7i-flex/c7i-flex, arm64 for t4g). Read from the public
+# SSM parameter maintained by AWS, so no AMI ID is hardcoded.
+data "aws_ec2_instance_type" "selected" {
+  instance_type = var.instance_type
 }
 
-provider "aws" {
-  region = var.aws_region
+locals {
+  architecture = contains(data.aws_ec2_instance_type.selected.supported_architectures, "arm64") ? "arm64" : "x86_64"
+  is_burstable = can(regex("^t[0-9]", var.instance_type))
+  name         = "${var.project_name}-${var.environment}"
 }
 
 data "aws_ssm_parameter" "al2023_ami" {
-  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-${local.architecture}"
 }
 
-data "aws_vpc" "default" {
-  default = true
-}
+# Pick an Availability Zone in which the chosen instance type is actually
+# offered (not every type exists in every AZ).
+data "aws_ec2_instance_type_offerings" "available" {
+  location_type = "availability-zone"
 
-resource "aws_security_group" "edupulse" {
-  name        = "${var.project_name}-sg"
-  description = "EduPulse Academy: API Gateway public, Eureka and SSH restricted"
-  vpc_id      = data.aws_vpc.default.id
-
-  ingress {
-    description = "API Gateway (single public entry point)"
-    from_port   = 8080
-    to_port     = 8080
-    protocol    = "tcp"
-    cidr_blocks = var.gateway_allowed_cidrs
-  }
-
-  ingress {
-    description = "Eureka dashboard (admin only)"
-    from_port   = 8761
-    to_port     = 8761
-    protocol    = "tcp"
-    cidr_blocks = [var.admin_cidr]
-  }
-
-  ingress {
-    description = "SSH (admin only)"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = [var.admin_cidr]
-  }
-
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  tags = {
-    Project = var.project_name
+  filter {
+    name   = "instance-type"
+    values = [var.instance_type]
   }
 }
 
-resource "aws_instance" "edupulse" {
-  ami                    = data.aws_ssm_parameter.al2023_ami.value
-  instance_type          = var.instance_type
-  key_name               = var.key_name
-  vpc_security_group_ids = [aws_security_group.edupulse.id]
-
-  root_block_device {
-    volume_size = var.root_volume_gb
-    volume_type = "gp3"
-  }
-
-  user_data = templatefile("${path.module}/user_data.sh.tftpl", {
-    repo_url    = var.repo_url
-    repo_branch = var.repo_branch
-    jwt_secret  = var.jwt_secret
-    db_password = var.db_password
-  })
-
-  tags = {
-    Name    = "${var.project_name}-host"
-    Project = var.project_name
-  }
+locals {
+  availability_zone = sort(data.aws_ec2_instance_type_offerings.available.locations)[0]
 }

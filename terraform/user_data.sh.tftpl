@@ -1,29 +1,67 @@
 #!/bin/bash
-# Bootstraps the EduPulse stack on Amazon Linux 2023.
+# =============================================================================
+# EduPulse - EC2 first-boot bootstrap (Amazon Linux 2023). Runs once, as root.
+# Log:  /var/log/edupulse-bootstrap.log     Done marker: /opt/edupulse-bootstrap.done
+# Contains NO secrets. The application itself is deployed manually afterwards
+# (git clone + .env + deploy/deploy.sh), so every step can be verified.
+# =============================================================================
 set -euxo pipefail
+exec > >(tee -a /var/log/edupulse-bootstrap.log) 2>&1
 
+COMPOSE_VERSION="v2.39.4"
+BUILDX_VERSION="v0.29.1"
+
+# ---- Swap file (protects against out-of-memory kills on small instances) ----
+if [ ! -f /swapfile ]; then
+  dd if=/dev/zero of=/swapfile bs=1M count=$(( ${swap_size_gb} * 1024 ))
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  sysctl -w vm.swappiness=10
+  echo 'vm.swappiness=10' > /etc/sysctl.d/99-edupulse.conf
+fi
+
+# ---- OS packages ----------------------------------------------------------
 dnf update -y
-dnf install -y docker git
+dnf install -y docker git jq
+
 systemctl enable --now docker
 usermod -aG docker ec2-user
 
-# Docker Compose v2 plugin
-mkdir -p /usr/local/lib/docker/cli-plugins
-curl -fsSL "https://github.com/docker/compose/releases/download/v2.29.7/docker-compose-linux-x86_64" \
-  -o /usr/local/lib/docker/cli-plugins/docker-compose
-chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+# ---- Docker Compose v2 + Buildx plugins -----------------------------------
+case "$(uname -m)" in
+  x86_64)  COMPOSE_ARCH=x86_64;  BUILDX_ARCH=amd64 ;;
+  aarch64) COMPOSE_ARCH=aarch64; BUILDX_ARCH=arm64 ;;
+esac
+PLUGIN_DIR=/usr/local/lib/docker/cli-plugins
+mkdir -p "$PLUGIN_DIR"
+curl -fsSL --retry 5 \
+  "https://github.com/docker/compose/releases/download/$${COMPOSE_VERSION}/docker-compose-linux-$${COMPOSE_ARCH}" \
+  -o "$PLUGIN_DIR/docker-compose"
+curl -fsSL --retry 5 \
+  "https://github.com/docker/buildx/releases/download/$${BUILDX_VERSION}/buildx-$${BUILDX_VERSION}.linux-$${BUILDX_ARCH}" \
+  -o "$PLUGIN_DIR/docker-buildx"
+chmod +x "$PLUGIN_DIR/docker-compose" "$PLUGIN_DIR/docker-buildx"
 
-git clone --branch "${repo_branch}" "${repo_url}" /opt/edupulse
-cd /opt/edupulse
+# ---- Docker log rotation (keeps the 30 GB disk from filling up) ------------
+cat > /etc/docker/daemon.json <<'JSON'
+{
+  "log-driver": "json-file",
+  "log-opts": { "max-size": "10m", "max-file": "3" }
+}
+JSON
+systemctl restart docker
 
-cat > .env <<ENV
-DB_USERNAME=postgres
-DB_PASSWORD=${db_password}
-JWT_SECRET=${jwt_secret}
-JWT_EXPIRATION_MS=86400000
-CORS_ALLOWED_ORIGINS=*
-TZ=Asia/Kolkata
-ENV
-chmod 600 .env
+# ---- Application directory (owned by ec2-user, filled in the deploy phase) -
+mkdir -p /opt/edupulse
+chown ec2-user:ec2-user /opt/edupulse
+echo "${repo_url}" > /opt/edupulse-repo-url.txt
 
-docker compose up -d --build
+docker --version
+docker compose version
+docker buildx version
+git --version
+
+touch /opt/edupulse-bootstrap.done
+echo "EduPulse bootstrap finished at $(date)"

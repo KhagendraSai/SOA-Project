@@ -1,0 +1,14 @@
+# Files that run on Linux (EC2 / inside containers) must keep LF line endings,
+# even when the repository is checked out on Windows. A CRLF in a shell script
+# fails on Linux with:  /bin/bash^M: bad interpreter  or  $'\r': command not found
+*.sh            text eol=lf
+*.tftpl         text eol=lf
+mvnw            text eol=lf
+Dockerfile      text eol=lf
+*.yml           text eol=lf
+*.properties    text eol=lf
+*.sql           text eol=lf
+
+# Windows-only scripts keep CRLF
+*.cmd           text eol=crlf
+*.ps1           text eol=crlf

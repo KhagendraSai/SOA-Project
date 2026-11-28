@@ -1,0 +1,81 @@
+# =============================================================================
+# EduPulse Academy (PS031) - PRODUCTION OVERRIDE (AWS EC2)
+#
+# Used together with the base file, never on its own:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# (deploy/deploy.sh runs exactly this.) The base docker-compose.yml stays
+# unchanged for local development.
+#
+# What this override changes for production:
+#   1. Only the API Gateway (8080) is published on all interfaces.
+#      PostgreSQL and Eureka are bound to 127.0.0.1 -> reachable only from the
+#      EC2 host itself or through an SSH tunnel, never from the internet.
+#   2. Secrets are REQUIRED: the stack refuses to start if JWT_SECRET or
+#      DB_PASSWORD are missing from .env (no silent fallback to dev defaults).
+#   3. Memory limits per container + JVM flags tuned for a small server, so
+#      seven JVMs cannot starve each other or the host.
+#
+# Requires Docker Compose v2.24.4+ (for the !override tag).
+# =============================================================================
+
+x-prod-java-opts: &prod-java-opts >-
+  -XX:MaxRAMPercentage=65
+  -XX:+UseSerialGC
+  -XX:TieredStopAtLevel=1
+  -Xss512k
+  -Duser.timezone=${TZ:-Asia/Kolkata}
+
+x-prod-secrets: &prod-secrets
+  DB_USERNAME: ${DB_USERNAME:-postgres}
+  DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env (at least 32 characters)}
+
+services:
+
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+    ports: !override
+      - "127.0.0.1:5433:5432"     # host-local only (SSH tunnel for pgAdmin)
+    mem_limit: ${POSTGRES_MEM_LIMIT:-384m}
+
+  eureka-server:
+    environment:
+      JAVA_OPTS: *prod-java-opts
+    ports: !override
+      - "127.0.0.1:8761:8761"     # dashboard via SSH tunnel only
+    mem_limit: ${EUREKA_MEM_LIMIT:-448m}
+
+  auth-service:
+    environment:
+      <<: *prod-secrets
+      JAVA_OPTS: *prod-java-opts
+    mem_limit: ${SERVICE_MEM_LIMIT:-512m}
+
+  student-service:
+    environment:
+      <<: *prod-secrets
+      JAVA_OPTS: *prod-java-opts
+    mem_limit: ${SERVICE_MEM_LIMIT:-512m}
+
+  attendance-service:
+    environment:
+      <<: *prod-secrets
+      JAVA_OPTS: *prod-java-opts
+    mem_limit: ${SERVICE_MEM_LIMIT:-512m}
+
+  result-service:
+    environment:
+      <<: *prod-secrets
+      JAVA_OPTS: *prod-java-opts
+    mem_limit: ${SERVICE_MEM_LIMIT:-512m}
+
+  api-gateway:
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env (at least 32 characters)}
+      JAVA_OPTS: *prod-java-opts
+    ports: !override
+      - "8080:8080"               # the ONLY public entry point
+    mem_limit: ${SERVICE_MEM_LIMIT:-512m}

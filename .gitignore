@@ -30,6 +30,8 @@ Thumbs.db
 **/.terraform/
 *.tfstate
 *.tfstate.*
+*.tfplan
+**/.terraform.tfstate.lock.info
 *.tfvars
 !*.tfvars.example
 
@@ -66,3 +68,9 @@ out/
 # Docker
 *.tar
 **/bin/
+
+# SSH keys / certificates must never be committed
+*.pem
+*.ppk
+edupulse-key
+edupulse-key.pub
