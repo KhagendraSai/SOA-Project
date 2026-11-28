@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         https://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <!--
+        Aggregator only: lets you build and test every microservice with one command
+        (mvn clean verify). Each service keeps its own spring-boot-starter-parent and
+        remains independently buildable and deployable.
+    -->
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.school</groupId>
+    <artifactId>edupulse-academy</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>edupulse-academy</name>
+    <description>EduPulse Academy (PS031) - Student Information &amp; Academic Performance Management Platform</description>
+
+    <modules>
+        <module>eureka-server</module>
+        <module>api-gateway</module>
+        <module>auth-service</module>
+        <module>student-service</module>
+        <module>attendance-service</module>
+        <module>result-service</module>
+    </modules>
+</project>

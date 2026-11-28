@@ -1,0 +1,7 @@
+aws_region            = "ap-south-1"
+key_name              = "my-keypair"
+admin_cidr            = "203.0.113.10/32"
+repo_url              = "https://github.com/<your-account>/SOA-Project.git"
+repo_branch           = "main"
+jwt_secret            = "change-me-to-a-long-random-string-of-at-least-32-chars"
+db_password           = "root"

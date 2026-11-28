@@ -1,0 +1,4768 @@
+{
+  "info": {
+    "_postman_id": "a8825406-13e7-454b-9088-51edc6489e46",
+    "name": "EduPulse Academy - PS031 (via API Gateway)",
+    "description": "Complete API test-suite for the EduPulse Academy Student Information & Academic Performance platform.\n\nAll requests go through the API Gateway ({{baseUrl}} = http://localhost:8080).\n\nRun the folders in order (Collection Runner works end-to-end): login stores adminToken and facultyToken; created ids and the random roll number are stored in the environment automatically.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "id": "ea204c12-8c58-4537-b994-4da0103ce3dc",
+      "name": "00 - Health & Discovery",
+      "description": "Check that the gateway is up and every microservice is registered in Eureka.",
+      "item": [
+        {
+          "id": "89d6a446-1604-4776-aaf2-0f9a2b1b7ae7",
+          "name": "Gateway Root",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "c5e4ce30-3f5c-47fe-a579-cd14aea497b4",
+          "name": "Gateway Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Gateway is UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "7a52ea08-c67b-4c4c-a368-bea901ccf720",
+          "name": "Eureka - Registered Services",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{eurekaUrl}}/eureka/apps",
+              "host": [
+                "{{eurekaUrl}}"
+              ],
+              "path": [
+                "eureka",
+                "apps"
+              ]
+            },
+            "description": "Lists every instance registered in Eureka. Expect API-GATEWAY, AUTH-SERVICE, STUDENT-SERVICE, ATTENDANCE-SERVICE and RESULT-SERVICE."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const apps = (pm.response.json().applications.application || []).map(a => a.name);",
+                  "['API-GATEWAY','AUTH-SERVICE','STUDENT-SERVICE','ATTENDANCE-SERVICE','RESULT-SERVICE'].forEach(s =>",
+                  "    pm.test(s + ' is registered in Eureka', () => pm.expect(apps).to.include(s)));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "id": "0a251743-806d-4953-8161-42f1cd54815d",
+      "name": "01 - Authentication",
+      "description": "Registration, login (tokens are stored automatically in adminToken / facultyToken) and token failures.",
+      "item": [
+        {
+          "id": "ece5c8ba-71ed-471a-9b02-caadf0798953",
+          "name": "Register Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Public. The FIRST admin can register without a token (bootstrap). Re-running returns 409.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"email\": \"admin@edupulse.edu\",\n  \"password\": \"{{adminPassword}}\",\n  \"role\": \"ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is one of [201, 409]', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));",
+                  "if (pm.response.code === 201) {",
+                  "    pm.test('Role is ADMIN', () => pm.expect(pm.response.json().role).to.eql('ADMIN'));",
+                  "    pm.test('Password is never returned', () => pm.expect(pm.response.json()).to.not.have.property('password'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "9fc3cff1-c81c-4d9a-8ffa-854c635e06d3",
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Public. The FIRST admin can register without a token (bootstrap). Re-running returns 409.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"email\": \"admin@edupulse.edu\",\n  \"password\": \"{{adminPassword}}\",\n  \"role\": \"ADMIN\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": 1,\n  \"username\": \"admin\",\n  \"email\": \"admin@edupulse.edu\",\n  \"role\": \"ADMIN\",\n  \"enabled\": true\n}"
+            },
+            {
+              "id": "9a9802bf-18aa-4c89-a25a-40cc34c78ebd",
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Public. The FIRST admin can register without a token (bootstrap). Re-running returns 409.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"email\": \"admin@edupulse.edu\",\n  \"password\": \"{{adminPassword}}\",\n  \"role\": \"ADMIN\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-11-28T21:30:00.123\",\n  \"status\": 409,\n  \"error\": \"Conflict\",\n  \"message\": \"Username 'admin' already exists\",\n  \"path\": \"/api/auth/register\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "fb902808-106b-41dc-8815-28dfadec9ad5",
+          "name": "Register Faculty",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{facultyUsername}}\",\n  \"email\": \"faculty@edupulse.edu\",\n  \"password\": \"{{facultyPassword}}\",\n  \"role\": \"FACULTY\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is one of [201, 409]', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "02f97fae-bda3-4be6-8ca4-dc54635a3d70",
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"username\": \"{{facultyUsername}}\",\n  \"email\": \"faculty@edupulse.edu\",\n  \"password\": \"{{facultyPassword}}\",\n  \"role\": \"FACULTY\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": 2,\n  \"username\": \"prof.rao\",\n  \"email\": \"faculty@edupulse.edu\",\n  \"role\": \"FACULTY\",\n  \"enabled\": true\n}"
+            }
+          ]
+        },
+        {
+          "id": "eec07e73-c2ea-4e08-839d-2593dc50b8bc",
+          "name": "Login Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Token returned', () => pm.expect(body.token).to.be.a('string').and.not.empty);",
+                  "pm.test('Token type is Bearer', () => pm.expect(body.tokenType).to.eql('Bearer'));",
+                  "pm.environment.set('adminToken', body.token);"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "023e6138-2d78-4882-9c78-bf5a5e1aeaa6",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"token\": \"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJBRE1JTiJ9.signature\",\n  \"tokenType\": \"Bearer\",\n  \"expiresIn\": 86400,\n  \"username\": \"admin\",\n  \"role\": \"ADMIN\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "b00d5e6c-cafc-4c83-9f00-d96c5c174308",
+          "name": "Login Faculty",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{facultyUsername}}\",\n  \"password\": \"{{facultyPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Token returned', () => pm.expect(body.token).to.be.a('string').and.not.empty);",
+                  "pm.test('Token type is Bearer', () => pm.expect(body.tokenType).to.eql('Bearer'));",
+                  "pm.environment.set('facultyToken', body.token);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "b2271da7-fb83-40a2-bfe7-76e50323a0d5",
+          "name": "Get Current User (me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Username matches', () => pm.expect(pm.response.json().username).to.eql(pm.environment.get('adminUsername')));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "725ab827-cb6d-4732-bdf0-8413d6b3c04a",
+          "name": "List Users (ADMIN only)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "users"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('No password hashes exposed', () => pm.response.json().forEach(u => pm.expect(u).to.not.have.property('password')));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "14e3c8cf-357b-4041-9fd1-8cb45ae6908b",
+          "name": "Login - Invalid Credentials",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"WrongPassword@1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error body uses the common format', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.status).to.eql(401);",
+                  "    pm.expect(b).to.have.property('message');",
+                  "    pm.expect(b).to.have.property('path');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "fe646588-4b15-45bc-ba47-86bc915528d0",
+              "name": "401 Unauthorized",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"WrongPassword@1\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-11-28T21:30:00.123\",\n  \"status\": 401,\n  \"error\": \"Unauthorized\",\n  \"message\": \"Invalid username or password\",\n  \"path\": \"/api/auth/login\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "bd09ecca-93be-47ff-b3ad-ab04f0b5c9a0",
+          "name": "Register - Invalid Payload",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"x\",\n  \"email\": \"not-an-email\",\n  \"password\": \"123\",\n  \"role\": \"STUDENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Field errors listed', () => pm.expect(pm.response.json().validationErrors).to.have.property('role'));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "66b49aac-7f9a-45c0-befb-ea628d266b77",
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"username\": \"x\",\n  \"email\": \"not-an-email\",\n  \"password\": \"123\",\n  \"role\": \"STUDENT\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-11-28T21:30:00.123\",\n  \"status\": 400,\n  \"error\": \"Bad Request\",\n  \"message\": \"Validation failed\",\n  \"path\": \"/api/auth/register\",\n  \"validationErrors\": {\n    \"username\": \"Username must be between 3 and 50 characters\",\n    \"email\": \"Email must be a valid email address\",\n    \"password\": \"Password must be between 8 and 100 characters\",\n    \"role\": \"Role must be ADMIN or FACULTY\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "id": "97ca89b8-c662-41c4-afd6-15f6ee7e79c4",
+          "name": "Register Second Admin Without Token (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Once an ADMIN exists, only an authenticated ADMIN may create another ADMIN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"rogue.admin\",\n  \"email\": \"rogue@edupulse.edu\",\n  \"password\": \"Rogue@12345\",\n  \"role\": \"ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Error body uses the common format', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.status).to.eql(403);",
+                  "    pm.expect(b).to.have.property('message');",
+                  "    pm.expect(b).to.have.property('path');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "f05ca67f-3cd7-4877-97f1-39285230f606",
+          "name": "Invalid JWT",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer invalid.jwt.token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Invalid token message', () => pm.expect(pm.response.json().message).to.eql('Invalid JWT token'));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "b42277aa-3d03-4882-9d57-6cc42e6a93c1",
+              "name": "401 Unauthorized",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer invalid.jwt.token"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me"
+                  ]
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-11-28T21:30:00.123\",\n  \"status\": 401,\n  \"error\": \"Unauthorized\",\n  \"message\": \"Invalid JWT token\",\n  \"path\": \"/api/auth/me\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "18be1568-c4c3-4da8-8bd2-2f1dbb200c1a",
+          "name": "Expired JWT",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{expiredToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students"
+              ]
+            },
+            "description": "expiredToken is a correctly signed token (default dev secret) that expired on 2025-01-01."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Expired token message', () => pm.expect(pm.response.json().message).to.eql('JWT token has expired'));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "bb75e81d-c864-4ecc-a286-0a97eb748cbf",
+              "name": "401 Unauthorized",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{expiredToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "students"
+                  ]
+                },
+                "description": "expiredToken is a correctly signed token (default dev secret) that expired on 2025-01-01."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-11-28T21:30:00.123\",\n  \"status\": 401,\n  \"error\": \"Unauthorized\",\n  \"message\": \"JWT token has expired\",\n  \"path\": \"/api/students\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4ac39212-db0b-43e3-8ed4-a0cf515edbed",
+      "name": "02 - Student Service",
+      "description": "CRUD for the Student entity (studentId, rollnumber, name, yearOfStudy, branch). ADMIN writes, FACULTY reads.",
+      "item": [
+        {
+          "id": "4883a78b-a46e-485e-a9d5-0e4c1f4c46b2",
+          "name": "Create Student",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rollnumber\": \"{{studentRollNumber}}\",\n  \"name\": \"Ananya Sharma\",\n  \"yearOfStudy\": 2,\n  \"branch\": \"Computer Science and Engineering\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// unique roll number per run so the collection can be re-run",
+                  "pm.environment.set('studentRollNumber', '21CS' + Math.floor(10000 + Math.random() * 89999));",
+                  "pm.environment.set('tempRollNumber', '22EC' + Math.floor(10000 + Math.random() * 89999));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', () => pm.response.to.have.status(201));",
+                  "const s = pm.response.json();",
+                  "pm.test('Roll number stored', () => pm.expect(s.rollnumber).to.eql(pm.environment.get('studentRollNumber')));",
+                  "pm.test('Location header present', () => pm.response.to.have.header('Location'));",
+                  "pm.environment.set('studentId', s.studentId);"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "38d0bd30-59b7-43ac-a7fa-4d5113fffc3e",
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "students"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rollnumber\": \"{{studentRollNumber}}\",\n  \"name\": \"Ananya Sharma\",\n  \"yearOfStudy\": 2,\n  \"branch\": \"Computer Science and Engineering\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"studentId\": 1,\n  \"rollnumber\": \"21CS48213\",\n  \"name\": \"Ananya Sharma\",\n  \"yearOfStudy\": 2,\n  \"branch\": \"Computer Science and Engineering\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "5d2c4222-d1da-4111-81c2-07b9c8b51704",
+          "name": "Create Second Student (to delete later)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rollnumber\": \"{{tempRollNumber}}\",\n  \"name\": \"Rahul Verma\",\n  \"yearOfStudy\": 1,\n  \"branch\": \"Electronics\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('tempStudentId', pm.response.json().studentId);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "f83cfb7b-bd11-4ad0-9b7f-98feddc710a1",
+          "name": "Get All Students",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns an array', () => pm.expect(pm.response.json()).to.be.an('array').that.is.not.empty);"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "5f48c790-03ec-4acd-9534-0c0f642d00cb",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{facultyToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "students"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"studentId\": 1,\n    \"rollnumber\": \"21CS48213\",\n    \"name\": \"Ananya Sharma\",\n    \"yearOfStudy\": 2,\n    \"branch\": \"Computer Science and Engineering\"\n  }\n]"
+            }
+          ]
+        },
+        {
+          "id": "84f6feaf-5a0c-4b1b-8a78-6e053c237919",
+          "name": "Get Student by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students/{{studentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "{{studentId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Correct student', () => pm.expect(pm.response.json().studentId).to.eql(Number(pm.environment.get('studentId'))));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "143090c5-0aba-4a50-8095-66346c8d36df",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{facultyToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/students/{{studentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "students",
+                    "{{studentId}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"studentId\": 1,\n  \"rollnumber\": \"21CS48213\",\n  \"name\": \"Ananya Sharma\",\n  \"yearOfStudy\": 2,\n  \"branch\": \"Computer Science and Engineering\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "50b765ce-44df-4a1f-9bb6-32079c628484",
+          "name": "Get Student by Roll Number",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students/roll/{{studentRollNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "roll",
+                "{{studentRollNumber}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Correct roll number', () => pm.expect(pm.response.json().rollnumber).to.eql(pm.environment.get('studentRollNumber')));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "3beac6a6-70be-4b82-a9e5-486fb7953a39",
+          "name": "Search Students by Name",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students/search?name=ananya",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "ananya"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "78cddc90-1509-464d-8c2e-2c5ac8d8a184",
+          "name": "Get Students by Branch",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students/branch/Computer%20Science%20and%20Engineering",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "branch",
+                "Computer%20Science%20and%20Engineering"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "3011d058-eebb-43d5-a209-4f196fe2cb4a",
+          "name": "Get Students by Year",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students/year/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "year",
+                "2"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "0d60fb8e-455e-4267-aa37-3aa7fb863d9d",
+          "name": "Update Student",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students/{{studentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "{{studentId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rollnumber\": \"{{studentRollNumber}}\",\n  \"name\": \"Ananya Sharma\",\n  \"yearOfStudy\": 3,\n  \"branch\": \"Computer Science and Engineering\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Year updated to 3', () => pm.expect(pm.response.json().yearOfStudy).to.eql(3));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "6e3ee581-9f24-47a3-9bf5-d1d1cb86bbb7",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/students/{{studentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "students",
+                    "{{studentId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rollnumber\": \"{{studentRollNumber}}\",\n  \"name\": \"Ananya Sharma\",\n  \"yearOfStudy\": 3,\n  \"branch\": \"Computer Science and Engineering\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"studentId\": 1,\n  \"rollnumber\": \"21CS48213\",\n  \"name\": \"Ananya Sharma\",\n  \"yearOfStudy\": 3,\n  \"branch\": \"Computer Science and Engineering\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "2aad37c4-232f-47fc-9870-1debfd2e7662",
+          "name": "Duplicate Roll Number (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rollnumber\": \"{{studentRollNumber}}\",\n  \"name\": \"Someone Else\",\n  \"yearOfStudy\": 1,\n  \"branch\": \"Civil\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Error body uses the common format', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.status).to.eql(409);",
+                  "    pm.expect(b).to.have.property('message');",
+                  "    pm.expect(b).to.have.property('path');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "7450368d-55eb-4d0d-a3ac-25df42df35c9",
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "students"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rollnumber\": \"{{studentRollNumber}}\",\n  \"name\": \"Someone Else\",\n  \"yearOfStudy\": 1,\n  \"branch\": \"Civil\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-11-28T21:30:00.123\",\n  \"status\": 409,\n  \"error\": \"Conflict\",\n  \"message\": \"Student with roll number 21CS48213 already exists\",\n  \"path\": \"/api/students\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "10f31e1d-0c1a-40fd-9d65-dc4cb2b1fc46",
+          "name": "Invalid Year of Study (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rollnumber\": \"99XX00001\",\n  \"name\": \"Invalid Year\",\n  \"yearOfStudy\": 5,\n  \"branch\": \"Mechanical\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('yearOfStudy error', () => pm.expect(pm.response.json().validationErrors.yearOfStudy).to.eql('Year of study must be 1, 2, 3 or 4'));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "726b0eb0-dc9a-4754-a9a6-d87155352885",
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "students"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rollnumber\": \"99XX00001\",\n  \"name\": \"Invalid Year\",\n  \"yearOfStudy\": 5,\n  \"branch\": \"Mechanical\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-11-28T21:30:00.123\",\n  \"status\": 400,\n  \"error\": \"Bad Request\",\n  \"message\": \"Validation failed\",\n  \"path\": \"/api/students\",\n  \"validationErrors\": {\n    \"yearOfStudy\": \"Year of study must be 1, 2, 3 or 4\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "id": "5068ca49-f4a1-44f4-a4b0-8cc914c83d06",
+          "name": "Missing Mandatory Fields (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "4094fff5-0900-4245-968d-e8d16def99ed",
+          "name": "Get Nonexistent Student (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students/999999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "999999999"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Error body uses the common format', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.status).to.eql(404);",
+                  "    pm.expect(b).to.have.property('message');",
+                  "    pm.expect(b).to.have.property('path');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "a3eea3dd-5d1c-4003-901a-5fbf7638a49f",
+          "name": "Faculty Cannot Create Student (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rollnumber\": \"99XX00002\",\n  \"name\": \"Not Allowed\",\n  \"yearOfStudy\": 1,\n  \"branch\": \"Civil\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Error body uses the common format', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.status).to.eql(403);",
+                  "    pm.expect(b).to.have.property('message');",
+                  "    pm.expect(b).to.have.property('path');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "5accc401-3425-4242-9f7b-0c2d51c723eb",
+          "name": "Delete Student",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students/{{tempStudentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "{{tempStudentId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Confirmation message', () => pm.expect(pm.response.json().message).to.include('deleted'));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "81625614-a347-451a-9bf8-d41398b94115",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/students/{{tempStudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "students",
+                    "{{tempStudentId}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-11-28T21:30:00.123\",\n  \"message\": \"Student with ID 2 deleted successfully\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "6b99a894-e266-44c1-b53c-8bf9bfe9e78e",
+          "name": "Get Deleted Student (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students/{{tempStudentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "{{tempStudentId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "id": "fcc24212-6a05-4b14-8407-02a49481b508",
+      "name": "03 - Attendance Service",
+      "description": "Attendance (attendanceId, studentrollnumber, subject, date, status). The roll number is verified with the Student Service via OpenFeign before saving.",
+      "item": [
+        {
+          "id": "57a04641-b591-4dc9-8ef0-e68f94b6448d",
+          "name": "Mark Attendance - PRESENT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Data Structures\",\n  \"date\": \"{{date1}}\",\n  \"status\": \"PRESENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = n => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);",
+                  "pm.environment.set('date1', d(3));",
+                  "pm.environment.set('date2', d(2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Status PRESENT', () => pm.expect(pm.response.json().status).to.eql('PRESENT'));",
+                  "pm.environment.set('attendanceId', pm.response.json().attendanceId);"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "e57f34fc-fcf4-46dd-96ca-7584367e6cbf",
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{facultyToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/attendance",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "attendance"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Data Structures\",\n  \"date\": \"{{date1}}\",\n  \"status\": \"PRESENT\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"attendanceId\": 1,\n  \"studentrollnumber\": \"21CS48213\",\n  \"subject\": \"Data Structures\",\n  \"date\": \"2026-11-25\",\n  \"status\": \"PRESENT\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "12eef9d3-fe43-4e57-8836-e0c2ac2f35f1",
+          "name": "Mark Attendance - ABSENT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Data Structures\",\n  \"date\": \"{{date2}}\",\n  \"status\": \"ABSENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Status ABSENT', () => pm.expect(pm.response.json().status).to.eql('ABSENT'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "271a6a88-2d18-451d-a559-081ef7808334",
+          "name": "Mark Attendance - PRESENT (Operating Systems, day 1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Operating Systems\",\n  \"date\": \"{{date1}}\",\n  \"status\": \"PRESENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "b7e0b658-468f-4ac6-abbe-5d3cc4d219e8",
+          "name": "Mark Attendance - PRESENT (Operating Systems, day 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Operating Systems\",\n  \"date\": \"{{date2}}\",\n  \"status\": \"PRESENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "e59d0b04-7ef8-479d-9dc8-ec6ca2381f5b",
+          "name": "Mark Attendance - Extra Record (to update & delete)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Computer Networks\",\n  \"date\": \"{{date1}}\",\n  \"status\": \"ABSENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('tempAttendanceId', pm.response.json().attendanceId);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "c49f6aec-3f80-4c11-b880-4559410f07aa",
+          "name": "Get All Attendance Records",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "d30cdf76-c97a-4d07-853b-81328cc1a062",
+          "name": "Get Attendance by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance/{{attendanceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance",
+                "{{attendanceId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Correct record', () => pm.expect(pm.response.json().attendanceId).to.eql(Number(pm.environment.get('attendanceId'))));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "08f27208-31f8-4eb3-ad35-1ca4f2d87c64",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{facultyToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/attendance/{{attendanceId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "attendance",
+                    "{{attendanceId}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"attendanceId\": 1,\n  \"studentrollnumber\": \"21CS48213\",\n  \"subject\": \"Data Structures\",\n  \"date\": \"2026-11-25\",\n  \"status\": \"PRESENT\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "ae436fde-1f46-4af5-a36c-678f62934a74",
+          "name": "Get Attendance by Roll Number",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance/student/{{studentRollNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance",
+                "student",
+                "{{studentRollNumber}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Five records so far', () => pm.expect(pm.response.json().length).to.eql(5));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "27291f8e-63f1-4f3c-8b42-fd874d3f17eb",
+          "name": "Get Attendance by Subject",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance/subject/Data%20Structures",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance",
+                "subject",
+                "Data%20Structures"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "adb58a6f-c04c-480d-879f-b55242c79630",
+          "name": "Get Attendance by Date",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance/date/{{date1}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance",
+                "date",
+                "{{date1}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "98948b9e-6347-4dfd-a2a6-be6df0f01f1a",
+          "name": "Update Attendance",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance/{{tempAttendanceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance",
+                "{{tempAttendanceId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Computer Networks\",\n  \"date\": \"{{date1}}\",\n  \"status\": \"PRESENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status changed to PRESENT', () => pm.expect(pm.response.json().status).to.eql('PRESENT'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "f936b57f-a44e-4cca-9f9c-61dccdfd01a2",
+          "name": "Faculty Cannot Delete Attendance (403)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance/{{tempAttendanceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance",
+                "{{tempAttendanceId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "416ae719-edb9-43a2-80a4-d37b7a61eb52",
+          "name": "Delete Attendance",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance/{{tempAttendanceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance",
+                "{{tempAttendanceId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "129145de-3882-487a-9c2c-3c8840673bf7",
+          "name": "Get Attendance Percentage",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance/student/{{studentRollNumber}}/percentage",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance",
+                "student",
+                "{{studentRollNumber}}",
+                "percentage"
+              ]
+            },
+            "description": "(present / total) x 100. With 3 PRESENT of 4 classes this is 75.0."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('4 classes, 3 present', () => { pm.expect(p.totalClasses).to.eql(4); pm.expect(p.presentClasses).to.eql(3); });",
+                  "pm.test('Percentage is 75.0', () => pm.expect(p.attendancePercentage).to.eql(75));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "1b347248-341a-4bc6-b0be-170794ae9c3d",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{facultyToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/attendance/student/{{studentRollNumber}}/percentage",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "attendance",
+                    "student",
+                    "{{studentRollNumber}}",
+                    "percentage"
+                  ]
+                },
+                "description": "(present / total) x 100. With 3 PRESENT of 4 classes this is 75.0."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"studentrollnumber\": \"21CS48213\",\n  \"totalClasses\": 4,\n  \"presentClasses\": 3,\n  \"absentClasses\": 1,\n  \"attendancePercentage\": 75.0\n}"
+            }
+          ]
+        },
+        {
+          "id": "ce0890b0-4e81-4c8f-a798-d346c68a4963",
+          "name": "Get Attendance Summary (subject-wise)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance/student/{{studentRollNumber}}/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance",
+                "student",
+                "{{studentRollNumber}}",
+                "summary"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Two subjects', () => pm.expect(pm.response.json().subjectWise.length).to.eql(2));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "9679e08b-b117-43ff-8d92-3136997b9b2a",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{facultyToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/attendance/student/{{studentRollNumber}}/summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "attendance",
+                    "student",
+                    "{{studentRollNumber}}",
+                    "summary"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"studentrollnumber\": \"21CS48213\",\n  \"studentName\": \"Ananya Sharma\",\n  \"totalClasses\": 4,\n  \"presentClasses\": 3,\n  \"absentClasses\": 1,\n  \"attendancePercentage\": 75.0,\n  \"minimumRequiredPercentage\": 75.0,\n  \"attendanceStatus\": \"SATISFACTORY\",\n  \"subjectWise\": [\n    {\n      \"subject\": \"Data Structures\",\n      \"totalClasses\": 2,\n      \"presentClasses\": 1,\n      \"absentClasses\": 1,\n      \"attendancePercentage\": 50.0\n    },\n    {\n      \"subject\": \"Operating Systems\",\n      \"totalClasses\": 2,\n      \"presentClasses\": 2,\n      \"absentClasses\": 0,\n      \"attendancePercentage\": 100.0\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "id": "b4c6ad60-f906-4ae6-9dd1-734657ae3ef5",
+          "name": "Subject-wise Attendance Statistics (all students)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance/statistics/subjects",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance",
+                "statistics",
+                "subjects"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "5ca3717d-c5ca-43a1-8de3-8a111471ebd9",
+          "name": "Statistics for One Subject",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance/subject/Data%20Structures/statistics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance",
+                "subject",
+                "Data%20Structures",
+                "statistics"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "468b8956-8bdd-4ee9-8d84-9a8f299763f1",
+          "name": "Duplicate Attendance (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Data Structures\",\n  \"date\": \"{{date1}}\",\n  \"status\": \"ABSENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Error body uses the common format', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.status).to.eql(409);",
+                  "    pm.expect(b).to.have.property('message');",
+                  "    pm.expect(b).to.have.property('path');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "06f19e0c-df31-45f3-9ead-0112f531fbc7",
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{facultyToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/attendance",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "attendance"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Data Structures\",\n  \"date\": \"{{date1}}\",\n  \"status\": \"ABSENT\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-11-28T21:30:00.123\",\n  \"status\": 409,\n  \"error\": \"Conflict\",\n  \"message\": \"Attendance already marked for student 21CS48213 in Data Structures on 2026-11-25\",\n  \"path\": \"/api/attendance\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "5ee02416-5ed8-487f-bbc2-b9b681cec750",
+          "name": "Nonexistent Student Roll Number (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"NOSUCH999\",\n  \"subject\": \"Data Structures\",\n  \"date\": \"{{date1}}\",\n  \"status\": \"PRESENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Error body uses the common format', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.status).to.eql(404);",
+                  "    pm.expect(b).to.have.property('message');",
+                  "    pm.expect(b).to.have.property('path');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "8c4d100c-4b69-463a-a59c-4704fbeb2c09",
+              "name": "404 Not Found",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{facultyToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/attendance",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "attendance"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"studentrollnumber\": \"NOSUCH999\",\n  \"subject\": \"Data Structures\",\n  \"date\": \"{{date1}}\",\n  \"status\": \"PRESENT\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-11-28T21:30:00.123\",\n  \"status\": 404,\n  \"error\": \"Not Found\",\n  \"message\": \"Student with roll number NOSUCH999 not found\",\n  \"path\": \"/api/attendance\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "1d8108bb-0e2b-46ac-882d-3751d5832a00",
+          "name": "Invalid Status (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Data Structures\",\n  \"date\": \"{{date1}}\",\n  \"status\": \"LATE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "cc30cafe-bc2e-47e9-91cc-e5aed0f84135",
+          "name": "Future Date (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Data Structures\",\n  \"date\": \"2099-01-01\",\n  \"status\": \"PRESENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "id": "88f653a6-96e1-4ef1-b005-f70a961ceda5",
+      "name": "04 - Result Service",
+      "description": "Results (resultId, studentrollnumber, subject, grade, academicYear, semester). Grades: O, A+, A, B+, B, C, P, F. Semester 1-8 and never beyond 2 x yearOfStudy.",
+      "item": [
+        {
+          "id": "f1e65eed-9241-48c7-a572-ce98d1c683ef",
+          "name": "Add Student Result",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Data Structures\",\n  \"grade\": \"A+\",\n  \"academicYear\": \"2025-2026\",\n  \"semester\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('resultId', pm.response.json().resultId);",
+                  "pm.test('Grade A+', () => pm.expect(pm.response.json().grade).to.eql('A+'));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "b01f4043-0bcd-4feb-aabe-c44f203006e9",
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{facultyToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/results",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "results"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Data Structures\",\n  \"grade\": \"A+\",\n  \"academicYear\": \"2025-2026\",\n  \"semester\": 3\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"resultId\": 1,\n  \"studentrollnumber\": \"21CS48213\",\n  \"subject\": \"Data Structures\",\n  \"grade\": \"A+\",\n  \"academicYear\": \"2025-2026\",\n  \"semester\": 3\n}"
+            }
+          ]
+        },
+        {
+          "id": "13936578-8ecc-4c3f-9497-eecf5d0adaad",
+          "name": "Add Result - Operating Systems",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Operating Systems\",\n  \"grade\": \"O\",\n  \"academicYear\": \"2025-2026\",\n  \"semester\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "6e0ff364-2af4-4288-9a28-96fd0acf42c4",
+          "name": "Add Result - Engineering Mathematics",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Engineering Mathematics\",\n  \"grade\": \"B+\",\n  \"academicYear\": \"2024-2025\",\n  \"semester\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "108d7c49-c42c-4e25-a4d9-b37284fbc622",
+          "name": "Add Result - Extra (to update & delete)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Computer Networks\",\n  \"grade\": \"B\",\n  \"academicYear\": \"2025-2026\",\n  \"semester\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('tempResultId', pm.response.json().resultId);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "44c41a65-90dd-441e-a69e-afbc6590c15c",
+          "name": "Get All Results",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "88c908c3-e429-40f2-baf8-50dc71e5956a",
+          "name": "Get Result by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results/{{resultId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results",
+                "{{resultId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "4702ee11-b4ab-44c1-96dd-328b2442a3c0",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{facultyToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/results/{{resultId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "results",
+                    "{{resultId}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"resultId\": 1,\n  \"studentrollnumber\": \"21CS48213\",\n  \"subject\": \"Data Structures\",\n  \"grade\": \"A+\",\n  \"academicYear\": \"2025-2026\",\n  \"semester\": 3\n}"
+            }
+          ]
+        },
+        {
+          "id": "5278f39d-c685-442d-bf9b-e42a74f9f01d",
+          "name": "Get Results by Roll Number",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results/student/{{studentRollNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results",
+                "student",
+                "{{studentRollNumber}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Four results', () => pm.expect(pm.response.json().length).to.eql(4));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "b348b5bb-dd6f-4890-adf6-4fe6053ad2b0",
+          "name": "Get Results by Subject",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results/subject/Data%20Structures",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results",
+                "subject",
+                "Data%20Structures"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "5187319c-797a-45b1-8d4a-53f61d1e8f25",
+          "name": "Get Results by Academic Year",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results/academic-year/2025-2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results",
+                "academic-year",
+                "2025-2026"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "738c5c8e-0449-44e6-afcc-a6d5e182d55e",
+          "name": "Get Results by Semester",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results/semester/3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results",
+                "semester",
+                "3"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "429e95a3-0922-4e45-9793-36035fc02da9",
+          "name": "Update Result",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results/{{tempResultId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results",
+                "{{tempResultId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Computer Networks\",\n  \"grade\": \"A\",\n  \"academicYear\": \"2025-2026\",\n  \"semester\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Grade updated to A', () => pm.expect(pm.response.json().grade).to.eql('A'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "e9605cf5-54dc-4247-9baf-adb2c7deca1d",
+          "name": "Faculty Cannot Delete Result (403)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results/{{tempResultId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results",
+                "{{tempResultId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "2aee2923-d94f-4cc8-9c18-a7a0bacdabb2",
+          "name": "Delete Result",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results/{{tempResultId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results",
+                "{{tempResultId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "215971b6-fada-443d-bd9e-f795a77efd07",
+          "name": "Get Academic Transcript",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results/student/{{studentRollNumber}}/transcript",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results",
+                "student",
+                "{{studentRollNumber}}",
+                "transcript"
+              ]
+            },
+            "description": "Semester-wise grades with SGPA, overall CGPA (10-point scale, equal credits) and classification."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json();",
+                  "pm.test('Three semesters', () => pm.expect(t.semesters.length).to.eql(3));",
+                  "pm.test('CGPA (7 + 9 + 10) / 3 = 8.67', () => pm.expect(t.cgpa).to.eql(8.67));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "7f24815e-e15b-4672-9e04-b23a7535e241",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{facultyToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/results/student/{{studentRollNumber}}/transcript",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "results",
+                    "student",
+                    "{{studentRollNumber}}",
+                    "transcript"
+                  ]
+                },
+                "description": "Semester-wise grades with SGPA, overall CGPA (10-point scale, equal credits) and classification."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"student\": {\n    \"studentId\": 1,\n    \"rollnumber\": \"21CS48213\",\n    \"name\": \"Ananya Sharma\",\n    \"yearOfStudy\": 3,\n    \"branch\": \"Computer Science and Engineering\"\n  },\n  \"semesters\": [\n    {\n      \"academicYear\": \"2024-2025\",\n      \"semester\": 1,\n      \"subjects\": [\n        {\n          \"resultId\": 3,\n          \"subject\": \"Engineering Mathematics\",\n          \"grade\": \"B+\",\n          \"gradePoints\": 7,\n          \"status\": \"PASS\"\n        }\n      ],\n      \"sgpa\": 7.0,\n      \"subjectsPassed\": 1,\n      \"subjectsFailed\": 0\n    },\n    {\n      \"academicYear\": \"2025-2026\",\n      \"semester\": 3,\n      \"subjects\": [\n        {\n          \"resultId\": 1,\n          \"subject\": \"Data Structures\",\n          \"grade\": \"A+\",\n          \"gradePoints\": 9,\n          \"status\": \"PASS\"\n        }\n      ],\n      \"sgpa\": 9.0,\n      \"subjectsPassed\": 1,\n      \"subjectsFailed\": 0\n    },\n    {\n      \"academicYear\": \"2025-2026\",\n      \"semester\": 4,\n      \"subjects\": [\n        {\n          \"resultId\": 2,\n          \"subject\": \"Operating Systems\",\n          \"grade\": \"O\",\n          \"gradePoints\": 10,\n          \"status\": \"PASS\"\n        }\n      ],\n      \"sgpa\": 10.0,\n      \"subjectsPassed\": 1,\n      \"subjectsFailed\": 0\n    }\n  ],\n  \"totalSubjects\": 3,\n  \"subjectsPassed\": 3,\n  \"subjectsFailed\": 0,\n  \"cgpa\": 8.67,\n  \"classification\": \"FIRST CLASS WITH DISTINCTION\",\n  \"generatedAt\": \"2026-11-28T21:30:00.123\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "0bf3d964-e02f-47cf-bcf8-2bb663210284",
+          "name": "Duplicate Result (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Data Structures\",\n  \"grade\": \"B\",\n  \"academicYear\": \"2025-2026\",\n  \"semester\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Error body uses the common format', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.status).to.eql(409);",
+                  "    pm.expect(b).to.have.property('message');",
+                  "    pm.expect(b).to.have.property('path');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "ae7a639e-366d-4a77-9d59-ea8c5e2e83c1",
+          "name": "Nonexistent Student Roll Number (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"NOSUCH999\",\n  \"subject\": \"Data Structures\",\n  \"grade\": \"A\",\n  \"academicYear\": \"2025-2026\",\n  \"semester\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Error body uses the common format', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.status).to.eql(404);",
+                  "    pm.expect(b).to.have.property('message');",
+                  "    pm.expect(b).to.have.property('path');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "7f3bd5af-e18f-42f8-bcb3-f3d1010266a4",
+          "name": "Invalid Grade and Semester (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Data Structures\",\n  \"grade\": \"Z\",\n  \"academicYear\": \"2025/26\",\n  \"semester\": 9\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "d320662e-091d-4add-9632-273f85988db7",
+          "name": "Semester Beyond Student's Year (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results"
+              ]
+            },
+            "description": "The student is in year 3, so semester 7 is not possible yet.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Compiler Design\",\n  \"grade\": \"A\",\n  \"academicYear\": \"2027-2028\",\n  \"semester\": 7\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "73c4d1c7-b000-4b31-810c-80e4f9519727",
+          "name": "Invalid Academic Year (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentrollnumber\": \"{{studentRollNumber}}\",\n  \"subject\": \"Compiler Design\",\n  \"grade\": \"A\",\n  \"academicYear\": \"2025-2027\",\n  \"semester\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "id": "bc25c97f-ba89-45d3-b417-cedbb46ee2b9",
+      "name": "05 - Academic Dashboard",
+      "description": "Review 3 feature: one call combines Student, Attendance and Result data. If the Attendance Service is down the dashboard still returns 200 with attendance = null and a warning.",
+      "item": [
+        {
+          "id": "786fdd0a-fbd0-4dd7-87b7-d6c5068fac22",
+          "name": "Get Complete Student Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/student/{{studentRollNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "student",
+                "{{studentRollNumber}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('Profile included', () => pm.expect(d.student.rollnumber).to.eql(pm.environment.get('studentRollNumber')));",
+                  "pm.test('Attendance included', () => pm.expect(d.attendance.totalClasses).to.eql(4));",
+                  "pm.test('Subject-wise performance', () => pm.expect(d.subjectPerformance.length).to.be.at.least(3));",
+                  "pm.test('Overall summary', () => pm.expect(d.performanceSummary).to.have.property('overallRating'));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "f04a3a5e-3d48-4d22-9c46-f10e6ffe4e83",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{facultyToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/dashboard/student/{{studentRollNumber}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "dashboard",
+                    "student",
+                    "{{studentRollNumber}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"student\": {\n    \"studentId\": 1,\n    \"rollnumber\": \"21CS48213\",\n    \"name\": \"Ananya Sharma\",\n    \"yearOfStudy\": 3,\n    \"branch\": \"Computer Science and Engineering\"\n  },\n  \"attendance\": {\n    \"studentrollnumber\": \"21CS48213\",\n    \"studentName\": \"Ananya Sharma\",\n    \"totalClasses\": 4,\n    \"presentClasses\": 3,\n    \"absentClasses\": 1,\n    \"attendancePercentage\": 75.0,\n    \"minimumRequiredPercentage\": 75.0,\n    \"attendanceStatus\": \"SATISFACTORY\",\n    \"subjectWise\": [\n      {\n        \"subject\": \"Data Structures\",\n        \"totalClasses\": 2,\n        \"presentClasses\": 1,\n        \"absentClasses\": 1,\n        \"attendancePercentage\": 50.0\n      },\n      {\n        \"subject\": \"Operating Systems\",\n        \"totalClasses\": 2,\n        \"presentClasses\": 2,\n        \"absentClasses\": 0,\n        \"attendancePercentage\": 100.0\n      }\n    ]\n  },\n  \"academicRecords\": [\n    {\n      \"academicYear\": \"2024-2025\",\n      \"semester\": 1,\n      \"subjects\": [\n        {\n          \"resultId\": 3,\n          \"subject\": \"Engineering Mathematics\",\n          \"grade\": \"B+\",\n          \"gradePoints\": 7,\n          \"status\": \"PASS\"\n        }\n      ],\n      \"sgpa\": 7.0,\n      \"subjectsPassed\": 1,\n      \"subjectsFailed\": 0\n    },\n    {\n      \"academicYear\": \"2025-2026\",\n      \"semester\": 3,\n      \"subjects\": [\n        {\n          \"resultId\": 1,\n          \"subject\": \"Data Structures\",\n          \"grade\": \"A+\",\n          \"gradePoints\": 9,\n          \"status\": \"PASS\"\n        }\n      ],\n      \"sgpa\": 9.0,\n      \"subjectsPassed\": 1,\n      \"subjectsFailed\": 0\n    },\n    {\n      \"academicYear\": \"2025-2026\",\n      \"semester\": 4,\n      \"subjects\": [\n        {\n          \"resultId\": 2,\n          \"subject\": \"Operating Systems\",\n          \"grade\": \"O\",\n          \"gradePoints\": 10,\n          \"status\": \"PASS\"\n        }\n      ],\n      \"sgpa\": 10.0,\n      \"subjectsPassed\": 1,\n      \"subjectsFailed\": 0\n    }\n  ],\n  \"subjectPerformance\": [\n    {\n      \"subject\": \"Data Structures\",\n      \"totalClasses\": 2,\n      \"presentClasses\": 1,\n      \"absentClasses\": 1,\n      \"attendancePercentage\": 50.0,\n      \"grade\": \"A+\",\n      \"gradePoints\": 9,\n      \"academicYear\": \"2025-2026\",\n      \"semester\": 3,\n      \"remark\": \"Excellent grade; Attendance below 75%\"\n    },\n    {\n      \"subject\": \"Engineering Mathematics\",\n      \"totalClasses\": null,\n      \"presentClasses\": null,\n      \"absentClasses\": null,\n      \"attendancePercentage\": null,\n      \"grade\": \"B+\",\n      \"gradePoints\": 7,\n      \"academicYear\": \"2024-2025\",\n      \"semester\": 1,\n      \"remark\": \"Good grade\"\n    },\n    {\n      \"subject\": \"Operating Systems\",\n      \"totalClasses\": 2,\n      \"presentClasses\": 2,\n      \"absentClasses\": 0,\n      \"attendancePercentage\": 100.0,\n      \"grade\": \"O\",\n      \"gradePoints\": 10,\n      \"academicYear\": \"2025-2026\",\n      \"semester\": 4,\n      \"remark\": \"Excellent grade\"\n    }\n  ],\n  \"performanceSummary\": {\n    \"cgpa\": 8.67,\n    \"academicStanding\": \"FIRST CLASS WITH DISTINCTION\",\n    \"attendancePercentage\": 75.0,\n    \"attendanceStatus\": \"SATISFACTORY\",\n    \"totalSubjectsGraded\": 3,\n    \"subjectsPassed\": 3,\n    \"subjectsFailed\": 0,\n    \"backlogSubjects\": [],\n    \"topSubjects\": [\n      \"Operating Systems\"\n    ],\n    \"overallRating\": \"GOOD\",\n    \"remarks\": [\n      \"CGPA 8.67 - FIRST CLASS WITH DISTINCTION\",\n      \"Attendance requirement met (75.0%)\"\n    ]\n  },\n  \"warnings\": [],\n  \"generatedAt\": \"2026-11-28T21:30:00.123\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "07deb446-02bb-4e84-b914-c22aaaf96040",
+          "name": "Get Student Attendance Summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/student/{{studentRollNumber}}/attendance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "student",
+                "{{studentRollNumber}}",
+                "attendance"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "af6afb35-cabc-472d-8d84-be4bceb70f37",
+          "name": "Get Subject-wise Performance",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/student/{{studentRollNumber}}/subjects",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "student",
+                "{{studentRollNumber}}",
+                "subjects"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Grades and attendance merged per subject', () => pm.expect(pm.response.json()[0]).to.have.property('grade'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "e4ef341b-322b-4db9-b004-198133e23db1",
+          "name": "Nonexistent Student (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/student/NOSUCH999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "student",
+                "NOSUCH999"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Error body uses the common format', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.status).to.eql(404);",
+                  "    pm.expect(b).to.have.property('message');",
+                  "    pm.expect(b).to.have.property('path');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "id": "5c4b450e-e1b3-46bd-95be-9e90ed3e5379",
+      "name": "06 - Security Testing",
+      "description": "Authentication and role-based authorisation checks. ADMIN = full access; FACULTY = read students, create/update attendance and results, read records.",
+      "item": [
+        {
+          "id": "0436b77d-2bb6-4afb-b4e3-70152683da2f",
+          "name": "Protected Endpoint Without Token (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error body uses the common format', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.status).to.eql(401);",
+                  "    pm.expect(b).to.have.property('message');",
+                  "    pm.expect(b).to.have.property('path');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "e62c4431-b6fb-42ad-a865-07265eb8f965",
+              "name": "401 Unauthorized",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "students"
+                  ]
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-11-28T21:30:00.123\",\n  \"status\": 401,\n  \"error\": \"Unauthorized\",\n  \"message\": \"Missing JWT token. Send 'Authorization: Bearer <token>'\",\n  \"path\": \"/api/students\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "51fd22c8-bf10-44a8-adf6-58f53d60126a",
+          "name": "Protected Endpoint With Invalid Token (401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer abc.def.ghi"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "results"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "10b16da6-2d8f-4ca9-a1c0-cb40387f2e93",
+          "name": "Protected Endpoint With Tampered Token (401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tamperedToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Take the FACULTY token and replace its payload with role=ADMIN (signature no longer matches)",
+                  "const parts = pm.environment.get('facultyToken').split('.');",
+                  "const forged = btoa(JSON.stringify({sub: 'hacker', role: 'ADMIN', exp: 4102444800}))",
+                  "    .replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+                  "pm.variables.set('tamperedToken', parts[0] + '.' + forged + '.' + parts[2]);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "1e542ced-797a-4eda-8dd4-9a477d232518",
+          "name": "Protected Endpoint With Expired Token (401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{expiredToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "9c662c8a-c4e8-45f1-b481-330ed7a0936e",
+          "name": "Protected Endpoint With Valid ADMIN Token (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "d538e423-1b9a-4d87-80a6-3682972620e5",
+          "name": "Protected Endpoint With Valid FACULTY Token (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "f203f023-1e6d-4bb6-99a7-b8dc7c1b0c51",
+          "name": "Role Restriction - FACULTY Deletes Student (403)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students/{{studentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "{{studentId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Error body uses the common format', () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.status).to.eql(403);",
+                  "    pm.expect(b).to.have.property('message');",
+                  "    pm.expect(b).to.have.property('path');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "id": "b3efaa47-2c7e-4d62-a014-477166f0d124",
+              "name": "403 Forbidden",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{facultyToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/students/{{studentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "students",
+                    "{{studentId}}"
+                  ]
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"timestamp\": \"2026-11-28T21:30:00.123\",\n  \"status\": 403,\n  \"error\": \"Forbidden\",\n  \"message\": \"You do not have permission to access this resource\",\n  \"path\": \"/api/students/1\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "65d6174e-caa8-4283-888c-0540e65419e6",
+          "name": "Role Restriction - FACULTY Updates Student (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/students/{{studentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "{{studentId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rollnumber\": \"{{studentRollNumber}}\",\n  \"name\": \"Hacked Name\",\n  \"yearOfStudy\": 4,\n  \"branch\": \"Computer Science and Engineering\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "a1cfb289-646d-4b13-9faf-ba5251e25da2",
+          "name": "Role Restriction - FACULTY Lists Users (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{facultyToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "users"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "8524f4fc-02dc-4533-bf75-a7d4900db37d",
+          "name": "Unknown Route (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/unknown-endpoint",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "unknown-endpoint"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// collection-level: nothing to do; per-request scripts manage variables"
+        ]
+      }
+    }
+  ]
+}
