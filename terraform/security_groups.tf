@@ -38,6 +38,19 @@ resource "aws_vpc_security_group_ingress_rule" "ssh_admin" {
   cidr_ipv4         = var.admin_cidr
 }
 
+# Optional: Eureka dashboard for the administrator's own network only
+# (closed by default - eureka_allowed_cidrs = []).
+resource "aws_vpc_security_group_ingress_rule" "eureka_admin" {
+  for_each = toset(var.eureka_allowed_cidrs)
+
+  security_group_id = aws_security_group.app.id
+  description       = "Eureka dashboard from the administrator network only"
+  ip_protocol       = "tcp"
+  from_port         = 8761
+  to_port           = 8761
+  cidr_ipv4         = each.value
+}
+
 # Outbound: the server must reach the internet to install Docker, pull base
 # images, clone GitHub and download Maven dependencies during the image build.
 resource "aws_vpc_security_group_egress_rule" "all_outbound" {

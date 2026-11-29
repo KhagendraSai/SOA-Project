@@ -52,7 +52,7 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json
 
 head_ "5. Ports listening on the host"
 sudo ss -ltnp 2>/dev/null | awk 'NR==1 || /:8080|:8761|:5433|:808[1-4]/' | sed 's/^/    /'
-echo "    Expected: 0.0.0.0:8080 (public) and 127.0.0.1:8761 / 127.0.0.1:5433 (local only)."
+echo "    Expected: 0.0.0.0:8080 (public), 127.0.0.1:5433 (local only), 8761 on 127.0.0.1 (or 0.0.0.0 if EUREKA_BIND=0.0.0.0)."
 echo "    8081-8084 must NOT appear."
 
 head_ "6. Public URL"

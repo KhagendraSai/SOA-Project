@@ -57,6 +57,11 @@ output "ssh_command" {
   value       = "ssh -i ~/.ssh/edupulse-key ec2-user@${aws_eip.app.public_ip}"
 }
 
+output "eureka_dashboard_url" {
+  description = "Direct Eureka URL (works only from eureka_allowed_cidrs and with EUREKA_BIND=0.0.0.0 on EC2)"
+  value       = length(var.eureka_allowed_cidrs) > 0 ? "http://${aws_eip.app.public_ip}:8761" : "closed - use eureka_tunnel_command"
+}
+
 output "eureka_tunnel_command" {
   description = "Open the Eureka dashboard through an SSH tunnel, then browse http://localhost:8761"
   value       = "ssh -i ~/.ssh/edupulse-key -N -L 8761:127.0.0.1:8761 ec2-user@${aws_eip.app.public_ip}"

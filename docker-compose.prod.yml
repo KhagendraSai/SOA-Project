@@ -45,7 +45,9 @@ services:
     environment:
       JAVA_OPTS: *prod-java-opts
     ports: !override
-      - "127.0.0.1:8761:8761"     # dashboard via SSH tunnel only
+      # Default 127.0.0.1 = SSH tunnel only. EUREKA_BIND=0.0.0.0 in .env publishes it;
+      # the AWS security group (eureka_allowed_cidrs) then decides who can reach it.
+      - "${EUREKA_BIND:-127.0.0.1}:8761:8761"
     mem_limit: ${EUREKA_MEM_LIMIT:-448m}
 
   auth-service:

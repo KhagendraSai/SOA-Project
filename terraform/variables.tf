@@ -58,6 +58,22 @@ variable "gateway_allowed_cidrs" {
   default     = ["0.0.0.0/0"]
 }
 
+variable "eureka_allowed_cidrs" {
+  description = <<-EOT
+    Networks allowed to open the Eureka dashboard directly at http://<public_ip>:8761.
+    Empty list = port closed (use the SSH tunnel). Eureka has no authentication and
+    accepts service registrations, so only list your own network - never 0.0.0.0/0.
+    The server must also publish the port: EUREKA_BIND=0.0.0.0 in .env on EC2.
+  EOT
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for c in var.eureka_allowed_cidrs : can(cidrhost(c, 0)) && c != "0.0.0.0/0"])
+    error_message = "eureka_allowed_cidrs must contain valid CIDRs and must not contain 0.0.0.0/0."
+  }
+}
+
 variable "gateway_port" {
   description = "Public port of the Spring Cloud API Gateway"
   type        = number
