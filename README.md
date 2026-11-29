@@ -262,6 +262,7 @@ all seven containers started by Docker Compose. Only the API Gateway is public:
 | [docs/AWS-ARCHITECTURE.md](docs/AWS-ARCHITECTURE.md) | Architecture diagram, request flow, design decisions |
 | [docs/DEPLOYMENT-GUIDE.md](docs/DEPLOYMENT-GUIDE.md) | Step-by-step deployment and troubleshooting |
 | [docs/REVIEW3-CHECKLIST.md](docs/REVIEW3-CHECKLIST.md) | Verification checklist and demo sequence |
+| [docs/DEPLOYMENT-PRESENTATION-GUIDE.md](docs/DEPLOYMENT-PRESENTATION-GUIDE.md) | How each part of the deployment works, demo script, likely review questions |
 
 ```powershell
 # your PC
