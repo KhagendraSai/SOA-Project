@@ -298,26 +298,20 @@ Package names (`com.school.*`), service names, ports and the overall architectur
 
 ## 9. Verification status
 
-The project was prepared in a sandbox **without access to Maven Central**, so the Spring dependencies
-could not be downloaded. These checks **were** done:
+Verified on 2026-11-29:
 
 | Check | Result |
 |---|---|
-| Java syntax of all 129 source and test files (javac parser) | ✔ 0 errors |
-| Cross-references between project classes (javac without libraries: every unresolved symbol is a library type) | ✔ |
-| SQL scripts run against a real PostgreSQL 16 on port 5433, including the unique/check constraints | ✔ |
-| `docker compose config` | ✔ valid |
-| Postman collection/environment JSON, and the JavaScript syntax of all 87 test scripts (Node) | ✔ |
-| Expired-JWT fixture signature/expiry checked with PyJWT | ✔ |
+| `mvn clean verify` (all 6 modules, Java 21) | ✔ BUILD SUCCESS, **171 tests, 0 failures** |
+| `terraform validate` / `plan` / `apply` (ap-south-1) | ✔ 15 resources created |
+| Docker images built and started on EC2 (`deploy/deploy.sh`) | ✔ 7 containers healthy |
+| `deploy/verify.sh` on EC2 (containers, PostgreSQL, Eureka, gateway, JWT, ports) | ✔ 17 passed, 0 failed |
+| Eureka registrations | ✔ API-GATEWAY, AUTH-, STUDENT-, ATTENDANCE-, RESULT-SERVICE UP |
+| Internal ports from the internet (8761, 8081) | ✔ blocked |
+| Postman collection through the public gateway URL | ✔ **137/137 tests passed** |
 
-These checks **could not** be run here and must be run on your machine:
-1. `./mvnw clean verify`, which compiles against the real libraries and runs the 171 tests
-2. Start the services (section 2 or 3) and confirm the five registrations on http://localhost:8761
-3. Run the Postman collection end to end through the gateway
-4. `docker compose up -d --build` and `docker compose ps`, then check that every container is healthy
-
-If a test or compile step fails on your machine, the message will point to the exact class. Every class
-follows the standard Spring Boot 3.3 / Spring Cloud 2023.0 APIs.
+Note: with a production `JWT_SECRET`, the collection's `expiredToken` must be re-signed with that
+secret (see [docs/DEPLOYMENT-GUIDE.md](docs/DEPLOYMENT-GUIDE.md), troubleshooting).
 
 ---
 

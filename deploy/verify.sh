@@ -28,7 +28,7 @@ else
 fi
 echo "  Schemas and tables (created by Hibernate):"
 docker exec edupulse-postgres psql -U postgres -d edupulse_db -tAc \
-  "select table_schema||'.'||table_name from information_schema.tables where table_schema like '%_schema' order by 1" \
+  "select table_schema||'.'||table_name||'  ('||(xpath('/row/c/text()', query_to_xml('select count(*) as c from '||table_schema||'.'||table_name, false, true, '')))[1]::text||' rows)' from information_schema.tables where table_schema in ('auth_schema','student_schema','attendance_schema','result_schema') order by 1" \
   2>/dev/null | sed 's/^/    /'
 echo "  Persistent volume:"
 docker volume inspect edupulse-postgres-data --format '    {{.Name}} -> {{.Mountpoint}}' 2>/dev/null

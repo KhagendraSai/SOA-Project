@@ -168,3 +168,4 @@ ssh -i "$env:USERPROFILE\.ssh\edupulse-key" -N -L 8761:127.0.0.1:8761 ec2-user@<
 | Postman: request hangs / timeout | Security group/port: use `:8080`, `http` not `https`; check `dc ps` |
 | 503 from gateway | Target service not yet registered in Eureka – wait 30–60 s after start |
 | 401 on everything | Token expired or created before `.env` changed → log in again |
+| Postman *Expired JWT* test fails: `expected 'Invalid JWT token' to deeply equal 'JWT token has expired'` | The collection's `expiredToken` was signed with the local dev secret. Generate an expired token with the production secret on EC2 (`openssl dgst -sha256 -hmac "$JWT_SECRET"` over header.payload with `exp` in the past) and set it as `expiredToken` in the AWS environment |
